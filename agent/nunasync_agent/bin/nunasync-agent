@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative '../lib/nunasync_agent'
+
+bridge = NunaSync::Communication::StdioBridge.new(
+  controller_factory: ->(sink) { NunaSync::Playback::Controller.new(event_sink: sink) }
+)
+
+begin
+  bridge.run
+rescue Interrupt
+  # Clean exit on Ctrl+C; StdioBridge#run ensure block stops VLC.
+  nil
+end

@@ -1,0 +1,27 @@
+appId: com.nunasync.desktop
+productName: NUNASync
+asar: true
+
+directories:
+  output: dist
+
+files:
+  - out/**/*
+  - package.json
+  - "!src/**"
+  - "!tsconfig*.json"
+
+extraResources:
+  - from: ../../agent/nunasync_agent
+    to: agent/nunasync_agent
+    filter:
+      - "**/*"
+      - "!test/**"
+
+linux:
+  target:
+    - AppImage
+    - tar.gz
+  category: AudioVideo
+  executableName: nunasync
+  synopsis: Synchronized local movie watching over WebRTC

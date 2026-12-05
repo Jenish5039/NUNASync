@@ -1,0 +1,76 @@
+name: Release Linux Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            apps/desktop/package-lock.json
+            signaling/worker/package-lock.json
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Run Ruby agent unit tests
+        working-directory: agent/nunasync_agent
+        run: ruby -Itest test/run_all.rb
+
+      - name: Test & typecheck signaling worker
+        working-directory: signaling/worker
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+
+      - name: Test, typecheck & package Linux desktop
+        working-directory: apps/desktop
+        env:
+          VITE_NUNASYNC_SIGNALING_URL: ${{ vars.VITE_NUNASYNC_SIGNALING_URL || 'https://nunasync-signaling.jenishlogesh.workers.dev' }}
+        run: |
+          npm ci
+          npm test
+          npm run typecheck
+          npm run package:linux
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.tar.gz
+          body: |
+            ### NUNASync (${{ github.ref_name }}) — Linux x86_64
+
+            Watch local movies together in real-time synchronization over WebRTC—no video streaming or file uploads.
+
+            #### Prerequisites (Linux)
+            - **VLC Media Player** (`vlc` installed)
+            - **Ruby** (`ruby` 3.x / 4.x installed)
+
+            #### Quick Start
+            ```bash
+            chmod +x NUNASync-*.AppImage
+            ./NUNASync-*.AppImage
+            ```

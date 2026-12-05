@@ -88,3 +88,7 @@ cd agent/nunasync_agent && ruby -Itest test/run_all.rb
 # 3. Signaling Worker (Vitest + TypeScript)
 cd signaling/worker && npm test && npm run typecheck
 ```
+
+### 3. Automated GitHub Releases
+
+Pushing any `v*` tag (e.g. `v0.1.0`) triggers [.github/workflows/release-linux.yml](file:///home/zane/Documents/NUNASync/.github/workflows/release-linux.yml), which runs all Ruby, Worker, and Desktop tests and attaches the Linux `AppImage` and `.tar.gz` to a GitHub Release. Override `VITE_NUNASYNC_SIGNALING_URL` via GitHub Actions repository variables if you change Workers.

@@ -1,6 +1,7 @@
 appId: com.nunasync.desktop
 productName: NUNASync
 asar: true
+icon: build/icon.png
 
 directories:
   output: dist
@@ -17,11 +18,20 @@ extraResources:
     filter:
       - "**/*"
       - "!test/**"
+  - from: build/icon.png
+    to: icon.png
 
 linux:
   target:
     - AppImage
     - tar.gz
+  icon: build/icon.png
   category: AudioVideo
   executableName: nunasync
-  synopsis: Synchronized local movie watching over WebRTC
+  synopsis: Watch local movies together in real-time sync
+  description: Watch local movies together in real-time synchronization with friends.
+  desktop:
+    entry:
+      Name: NUNASync
+      Comment: Watch local movies together in real-time synchronization with friends.
+      StartupWMClass: nunasync

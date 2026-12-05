@@ -4,8 +4,10 @@ type IconProps = SVGProps<SVGSVGElement>
 
 export function SyncBrandIcon(props: IconProps) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <polygon points="6 4 20 12 6 20 6 4" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" {...props}>
+      <path d="M10.5 3.6A8.5 8.5 0 0 0 10.5 20.4" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M13.5 3.6A8.5 8.5 0 0 1 13.5 20.4" stroke="#2563EB" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M9.75 8.2v7.6a.65.65 0 0 0 .99.55l6.1-3.8a.65.65 0 0 0 0-1.1l-6.1-3.8a.65.65 0 0 0-.99.55Z" fill="#FFFFFF" />
     </svg>
   )
 }

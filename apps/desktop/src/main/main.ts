@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, session } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'path'
 import { registerMediaIpcHandlers } from './ipc/mediaIpc'
 import { registerPlaybackIpcHandlers, unregisterPlaybackStateBridge } from './ipc/playbackIpc'
@@ -48,13 +49,23 @@ function applyContentSecurityPolicy(isDev: boolean, rendererUrl?: string): void 
   })
 }
 
+function resolveWindowIconPath(): string | undefined {
+  const candidates = [
+    join(process.resourcesPath, 'icon.png'),
+    join(app.getAppPath(), 'build/icon.png')
+  ]
+  return candidates.find((candidate) => existsSync(candidate))
+}
+
 function createMainWindow(): BrowserWindow {
+  const windowIcon = resolveWindowIconPath()
   const mainWindow = new BrowserWindow({
     width: 960,
     height: 680,
     minWidth: 680,
     minHeight: 540,
     backgroundColor: '#F9F9FB',
+    ...(windowIcon ? { icon: windowIcon } : {}),
     autoHideMenuBar: true,
     title: activeProfile ? `NUNASync (${activeProfile})` : 'NUNASync',
     show: false,

@@ -2,7 +2,10 @@
   "name": "nunasync-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "NUNASync desktop application (Electron + React + TypeScript)",
+  "description": "Watch local movies together in real-time synchronization with friends.",
+  "author": "JENSIH M <153215153+Jenish5039@users.noreply.github.com>",
+  "homepage": "https://github.com/Jenish5039/NUNASync",
+  "desktopName": "nunasync",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

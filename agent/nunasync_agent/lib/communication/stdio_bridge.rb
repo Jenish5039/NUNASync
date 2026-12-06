@@ -55,13 +55,7 @@ module NunaSync
         when 'ping'
           { ruby_version: RUBY_VERSION }
         when 'load_movie'
-          @controller.load_movie(
-            payload.fetch('file_path'),
-            embed_window_id: payload['embed_window_id'],
-            viewport: payload['viewport']
-          )
-        when 'set_viewport'
-          @controller.set_viewport(payload)
+          @controller.load_movie(payload.fetch('file_path'))
         when 'set_volume'
           @controller.set_volume(payload.fetch('volume'))
         when 'set_mute'

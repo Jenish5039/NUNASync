@@ -1,22 +1,18 @@
 # frozen_string_literal: true
 
 require_relative '../vlc/launcher'
-require_relative '../vlc/embedded_player'
-require_relative '../vlc/library_locator'
 require_relative 'state'
 
 module NunaSync
   module Playback
-    # Coordinates embedded libvlc (or external VLC HTTP fallback), polling, and state events.
+    # Coordinates external VLC lifecycle, playback commands, fast polling, and local change events.
     class Controller
-      POLL_INTERVAL_SEC = 0.25
+      POLL_INTERVAL_SEC = 0.15
       COMMAND_SUPPRESSION_SEC = 0.75
 
       def initialize(event_sink:, launcher: Vlc::Launcher.new)
         @event_sink = event_sink
         @launcher = launcher
-        @embedded_player = nil
-        @embedded_mode = false
         @mutex = Mutex.new
         @client = nil
         @loaded_file_path = nil
@@ -27,37 +23,19 @@ module NunaSync
         @initial_pause_guard_until = 0.0
       end
 
-      def load_movie(file_path, embed_window_id: nil, viewport: nil)
+      def load_movie(file_path)
         raise ArgumentError, "Movie file does not exist: #{file_path}" unless File.file?(file_path)
 
         state = @mutex.synchronize do
-          use_embedded = embed_window_id.to_i.positive? && Vlc::LibraryLocator.embedded_supported?
-          @detector.suppress_for(2.0)
-          @initial_pause_guard_until = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 4.0
-
-          if use_embedded
-            @launcher.stop if @launcher.running?
-            @client = nil
-            @embedded_player ||= Vlc::EmbeddedPlayer.new
-            @embedded_mode = true
-            raw = @embedded_player.start_and_load(
-              file_path: file_path,
-              parent_xid: embed_window_id.to_i,
-              viewport: viewport
-            )
-          else
-            if @embedded_player&.running?
-              @embedded_player.stop
-            end
-            @embedded_mode = false
-            unless @launcher.running? && @client
-              @client = @launcher.start
-            end
-            raw = @client.load_file_paused(file_path)
+          unless @launcher.running? && @client
+            @client = @launcher.start
           end
 
+          @detector.suppress_for(2.0)
+          @initial_pause_guard_until = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 4.0
+          raw = @client.load_file_paused(file_path)
           @loaded_file_path = file_path
-          next_state = State.from_vlc_status(raw, vlc_running: true, embedded: @embedded_mode)
+          next_state = State.from_vlc_status(raw, vlc_running: true)
           @initial_pause_guard_until = 0.0 if next_state.status == 'paused'
           @last_state = next_state
           start_polling_locked
@@ -66,15 +44,6 @@ module NunaSync
 
         emit_state(state)
         state.to_h.merge(loaded_file_path: @loaded_file_path)
-      end
-
-      def set_viewport(viewport)
-        @mutex.synchronize do
-          return { ok: true, embedded: @embedded_mode } unless @embedded_mode && @embedded_player
-
-          @embedded_player.set_viewport(viewport)
-          { ok: true, embedded: true }
-        end
       end
 
       def play
@@ -90,40 +59,22 @@ module NunaSync
         target = Float(seconds)
         raise ArgumentError, 'Seek seconds must be >= 0' if target.negative?
 
-        execute_command { |backend| backend.seek(@embedded_mode ? target : target.round) }
+        execute_command { |client| client.seek(target.round) }
       end
 
       def set_volume(volume)
-        level = [[volume.to_i, 0].max, 100].min
-        execute_command do |backend|
-          if @embedded_mode
-            backend.set_volume(level)
-          else
-            # VLC HTTP volume expects 0..256 for 0..100%.
-            vlc_vol = ((level / 100.0) * 256.0).round
-            backend.send(:request_json, '/requests/status.json', command: 'volume', val: vlc_vol.to_s)
-          end
-        end
+        execute_command { |client| client.set_volume(volume) }
       end
 
       def set_mute(muted)
-        flag = !!muted
-        execute_command do |backend|
-          if @embedded_mode
-            backend.set_mute(flag)
-          else
-            backend.send(:request_json, '/requests/status.json', command: 'volume', val: flag ? '0' : '256')
-          end
-        end
+        execute_command { |client| client.set_mute(muted) }
       end
 
       def stop
         state = @mutex.synchronize do
           stop_polling_locked
-          @embedded_player&.stop
           @launcher.stop
           @client = nil
-          @embedded_mode = false
           @loaded_file_path = nil
           @last_state = State.idle
         end
@@ -134,10 +85,9 @@ module NunaSync
 
       def current_status
         @mutex.synchronize do
-          backend = active_backend_locked
-          if backend
-            raw = backend.status
-            @last_state = State.from_vlc_status(raw, vlc_running: true, embedded: @embedded_mode)
+          if @launcher.running? && @client
+            raw = @client.status
+            @last_state = State.from_vlc_status(raw, vlc_running: true)
           else
             @last_state = State.idle
           end
@@ -151,22 +101,13 @@ module NunaSync
 
       private
 
-      def active_backend_locked
-        if @embedded_mode
-          @embedded_player&.running? ? @embedded_player : nil
-        else
-          @launcher.running? && @client ? @client : nil
-        end
-      end
-
       def execute_command
         state = @mutex.synchronize do
-          backend = active_backend_locked
-          raise Vlc::HttpError, 'VLC player is not running. Open a movie first.' unless backend
+          raise Vlc::HttpError, 'VLC is not running. Open a movie first.' unless @launcher.running? && @client
 
           @detector.suppress_for(COMMAND_SUPPRESSION_SEC)
-          raw = yield(backend)
-          next_state = State.from_vlc_status(raw, vlc_running: true, embedded: @embedded_mode)
+          raw = yield(@client)
+          next_state = State.from_vlc_status(raw, vlc_running: true)
           @last_state = next_state
           next_state
         end
@@ -202,11 +143,9 @@ module NunaSync
           @mutex.synchronize do
             break unless @polling
 
-            backend = active_backend_locked
-            unless backend
+            unless @launcher.running? && @client
               @polling = false
               @client = nil
-              @embedded_mode = false
               @loaded_file_path = nil
               @last_state = State.idle
               state_to_emit = @last_state
@@ -215,14 +154,14 @@ module NunaSync
             end
 
             begin
-              raw = backend.status
-              current = State.from_vlc_status(raw, vlc_running: true, embedded: @embedded_mode)
+              raw = @client.status
+              current = State.from_vlc_status(raw, vlc_running: true)
               now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
               if now < @initial_pause_guard_until
                 if current.status == 'playing'
                   @detector.suppress_for(COMMAND_SUPPRESSION_SEC)
-                  raw = backend.pause
-                  current = State.from_vlc_status(raw, vlc_running: true, embedded: @embedded_mode)
+                  raw = @client.pause
+                  current = State.from_vlc_status(raw, vlc_running: true)
                 end
                 @initial_pause_guard_until = 0.0 if current.status == 'paused'
               end
@@ -232,7 +171,7 @@ module NunaSync
                 state_to_emit = current
               end
               @last_state = current
-            rescue Vlc::HttpError, Vlc::EmbeddedPlayerError
+            rescue Vlc::HttpError
               nil
             end
           end

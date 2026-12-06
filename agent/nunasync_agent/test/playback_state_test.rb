@@ -64,6 +64,20 @@ class PlaybackStateTest
 
     assert_equal [], detector.detect(t1, t2)
   end
+
+  def test_pause_transition_does_not_emit_spurious_seek
+    detector = NunaSync::Playback::ChangeDetector.new
+    playing = NunaSync::Playback::State.from_vlc_status(
+      { 'state' => 'playing', 'time' => 10, 'length' => 300, 'position' => 0.03 },
+      observed_at: 10.0
+    )
+    paused = NunaSync::Playback::State.from_vlc_status(
+      { 'state' => 'paused', 'time' => 11, 'length' => 300, 'position' => 0.036 },
+      observed_at: 10.15
+    )
+
+    assert_equal [{ type: 'pause', time_sec: 11 }], detector.detect(playing, paused)
+  end
 end
 
 NunaTest.register(PlaybackStateTest)

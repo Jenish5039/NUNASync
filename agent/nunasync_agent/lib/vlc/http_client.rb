@@ -87,6 +87,16 @@ module NunaSync
         request_json('/requests/status.json', command: 'pl_stop')
       end
 
+      def set_volume(percent)
+        clamped = [[percent.to_i, 0].max, 100].min
+        vlc_val = ((clamped / 100.0) * 256.0).round
+        request_json('/requests/status.json', command: 'volume', val: vlc_val.to_s)
+      end
+
+      def set_mute(muted)
+        request_json('/requests/status.json', command: 'volume', val: muted ? '0' : '256')
+      end
+
       private
 
       def request_json(path, params = {})

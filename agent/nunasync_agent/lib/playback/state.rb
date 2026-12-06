@@ -2,12 +2,12 @@
 
 module NunaSync
   module Playback
-    # Normalized snapshot of VLC playback state (embedded libvlc or external HTTP VLC).
+    # Normalized snapshot of VLC playback state.
     class State
       VALID_STATES = %w[playing paused stopped].freeze
 
       attr_reader :status, :time_sec, :length_sec, :position, :rate, :vlc_running,
-                  :embedded, :volume, :muted, :observed_at
+                  :volume, :muted, :observed_at
 
       def initialize(
         status:,
@@ -17,7 +17,6 @@ module NunaSync
         rate:,
         vlc_running:,
         observed_at:,
-        embedded: false,
         volume: 100,
         muted: false
       )
@@ -27,7 +26,6 @@ module NunaSync
         @position = [[position.to_f, 0.0].max, 1.0].min
         @rate = rate.to_f.positive? ? rate.to_f : 1.0
         @vlc_running = !!vlc_running
-        @embedded = !!embedded
         @volume = [[volume.to_i, 0].max, 100].min
         @muted = !!muted
         @observed_at = observed_at
@@ -36,14 +34,11 @@ module NunaSync
       def self.from_vlc_status(
         raw,
         vlc_running: true,
-        embedded: false,
         observed_at: Process.clock_gettime(Process::CLOCK_MONOTONIC)
       )
         raw_vol = raw['volume']
         normalized_vol =
-          if embedded
-            raw_vol.nil? ? 100 : raw_vol.to_i
-          elsif raw_vol.nil?
+          if raw_vol.nil?
             100
           else
             # VLC HTTP reports 0..256 for 0..100% (up to 512 for 200%).
@@ -57,9 +52,8 @@ module NunaSync
           position: raw['position'],
           rate: raw['rate'] || 1.0,
           vlc_running: vlc_running,
-          embedded: embedded,
           volume: normalized_vol,
-          muted: raw.key?('muted') ? !!raw['muted'] : (normalized_vol.zero?),
+          muted: normalized_vol.zero?,
           observed_at: observed_at
         )
       end
@@ -72,7 +66,6 @@ module NunaSync
           position: 0.0,
           rate: 1.0,
           vlc_running: false,
-          embedded: false,
           volume: 100,
           muted: false,
           observed_at: Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -85,7 +78,6 @@ module NunaSync
           time_sec == other.time_sec &&
           length_sec == other.length_sec &&
           vlc_running == other.vlc_running &&
-          embedded == other.embedded &&
           volume == other.volume &&
           muted == other.muted
       end
@@ -93,7 +85,6 @@ module NunaSync
       def to_h
         {
           vlc_running: @vlc_running,
-          embedded: @embedded,
           status: @status,
           time_sec: @time_sec,
           length_sec: @length_sec,
@@ -105,9 +96,9 @@ module NunaSync
       end
     end
 
-    # Detects when a user interacts directly with VLC (outside NUNASync UI commands).
+    # Detects when a user interacts directly inside the VLC window (Play, Pause, or Seek).
     class ChangeDetector
-      PLAYING_SEEK_THRESHOLD_SEC = 2.5
+      PLAYING_SEEK_THRESHOLD_SEC = 2.0
       PAUSED_SEEK_THRESHOLD_SEC = 1.0
 
       def initialize
@@ -147,8 +138,10 @@ module NunaSync
         if previous.status == 'playing' && current.status == 'playing'
           expected_time = previous.time_sec + (elapsed * current.rate)
           (current.time_sec - expected_time).abs >= PLAYING_SEEK_THRESHOLD_SEC
-        else
+        elsif previous.status == 'paused' && current.status == 'paused'
           (current.time_sec - previous.time_sec).abs >= PAUSED_SEEK_THRESHOLD_SEC
+        else
+          false
         end
       end
     end

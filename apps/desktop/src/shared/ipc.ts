@@ -1,7 +1,6 @@
 export const IPC_CHANNELS = {
   SELECT_MOVIE_FILE: 'nuna:dialog:select-movie-file',
   PLAYBACK_LAUNCH_SELECTED: 'nuna:playback:launch-selected',
-  PLAYBACK_SET_VIEWPORT: 'nuna:playback:set-viewport',
   PLAYBACK_SET_VOLUME: 'nuna:playback:set-volume',
   PLAYBACK_SET_MUTE: 'nuna:playback:set-mute',
   PLAYBACK_PLAY: 'nuna:playback:play',
@@ -10,17 +9,8 @@ export const IPC_CHANNELS = {
   PLAYBACK_STOP: 'nuna:playback:stop',
   PLAYBACK_GET_STATE: 'nuna:playback:get-state',
   PLAYBACK_STATE_CHANGED: 'nuna:playback:state-changed',
-  PLAYBACK_LOCAL_EVENT: 'nuna:playback:local-event',
-  WINDOW_TOGGLE_FULLSCREEN: 'nuna:window:toggle-fullscreen'
+  PLAYBACK_LOCAL_EVENT: 'nuna:playback:local-event'
 } as const
-
-export interface ViewportBounds {
-  x: number
-  y: number
-  width: number
-  height: number
-  visible: boolean
-}
 
 export interface SelectedMovieFile {
   filePath: string
@@ -47,7 +37,6 @@ export interface LocalPlaybackEvent {
 export interface PlaybackStateSnapshot {
   agentConnected: boolean
   vlcRunning: boolean
-  embedded: boolean
   status: VlcPlaybackStatus
   timeSec: number
   lengthSec: number

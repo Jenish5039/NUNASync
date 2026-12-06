@@ -219,7 +219,25 @@ class PlaybackSyncCoordinator {
   }
 
   private handlePlaybackSnapshot(snapshot: PlaybackStateSnapshot): void {
+    const previous = this.latestPlayback
     this.latestPlayback = snapshot
+
+    if (
+      previous?.vlcRunning &&
+      previous.status === 'playing' &&
+      !snapshot.vlcRunning &&
+      !this.echoGuard.isSuppressed()
+    ) {
+      const actorId = this.networkState.localParticipantId
+      if (actorId) {
+        const cmd = this.syncEngine.createLocalCommand(actorId, 'pause', previous.timeSec)
+        const sent = webrtcSessionManager.broadcastP2PMessage(cmd)
+        if (sent > 0) {
+          this.uiState.lastSyncNote = `VLC closed — paused ${sent} peer(s) @ ${previous.timeSec}s`
+          this.recomputeState()
+        }
+      }
+    }
 
     if (snapshot.vlcRunning && snapshot.lengthSec > 0 && this.localDurationSec !== snapshot.lengthSec) {
       this.localDurationSec = snapshot.lengthSec

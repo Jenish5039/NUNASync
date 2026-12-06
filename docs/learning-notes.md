@@ -148,13 +148,12 @@ This file tracks the concepts, architecture decisions, and mental models learned
 
 ---
 
-## v0.2.0 Upgrade — Embedded `libvlc` Player, Cinema UX & Cross-Distro Optimization
+## v0.3.0 Architecture — Native External VLC + Bidirectional Sync
 
-### 1. Zero-Bloat Embedded VLC (`libvlc.so.5` + `libX11.so.6` via Ruby `Fiddle`)
-- Instead of bundling FFmpeg/VLC inside the AppImage (~100+ MB), Ruby stdlib `Fiddle` loads the system's `libvlc.so.5` and `libX11.so.6` dynamically across Fedora (`/usr/lib64/`), Debian/Ubuntu (`/usr/lib/x86_64-linux-gnu/`), and Arch (`/usr/lib/`).
-- Forcing `--vout=xcb_x11 --avcodec-hw=none` avoids proprietary GLX/NVIDIA crashes inside XWayland sub-windows while still decoding MKV/HEVC/AC3 cleanly.
-- If `libvlc` or X11 display is absent, NUNASync falls back gracefully to the external VLC HTTP launcher.
+### 1. Why Native External VLC Over Embedded X11 Sub-Windows
+- Embedding `libvlc` inside Electron via X11 sub-windows forces XWayland on Wayland compositors and introduces driver/compositor edge cases (GLX crashes, overlay z-order conflicts).
+- Running VLC in its own native window over localhost HTTP (`127.0.0.1`) gives full GPU acceleration, native Wayland/X11/Windows/macOS rendering, and zero windowing glitches—while `150ms` polling in `Controller` mirrors direct VLC clicks (`Play`, `Pause`, `Seek`) immediately to connected peers.
 
-### 2. Cinema UX & AppImage Optimization
-- **Setup Mode → Cinema Mode**: Collapses pairing/file cards into a 1-line Session Strip once playback opens.
-- **Cross-Distro `afterPack`**: Prunes 54 unused Chromium `locales/*.pak` (`42 MB → 496 KB`), excludes already-bundled `node_modules` from `app.asar`, and wraps the launcher to set `ELECTRON_OZONE_PLATFORM_HINT=x11` and auto-detect Ubuntu AppArmor userns restrictions (`--no-sandbox` fallback).
+### 2. Cross-Distro `afterPack` Optimization
+- Pruning 54 unused Chromium `locales/*.pak` (`42 MB → 496 KB`), excluding already-bundled `node_modules` from `app.asar`, and setting `compression: maximum` keeps the AppImage at `~77 MB`.
+- Wrapping the Linux binary to auto-detect Ubuntu AppArmor userns restrictions (`--no-sandbox` fallback) ensures smooth launch across Fedora, Ubuntu, Debian, and Arch.

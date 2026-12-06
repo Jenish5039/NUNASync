@@ -2,8 +2,7 @@
 import type {
   LocalPlaybackEvent,
   PlaybackStateSnapshot,
-  SelectMovieFileResult,
-  ViewportBounds
+  SelectMovieFileResult
 } from '../../shared/ipc'
 
 interface ImportMetaEnv {
@@ -22,8 +21,7 @@ export interface NunaDesktopBridge {
     node: string
   }
   selectMovieFile: () => Promise<SelectMovieFileResult>
-  launchSelectedMovie: (viewport?: ViewportBounds) => Promise<PlaybackStateSnapshot>
-  setPlaybackViewport: (viewport: ViewportBounds) => Promise<void>
+  launchSelectedMovie: () => Promise<PlaybackStateSnapshot>
   setVolume: (volume: number) => Promise<PlaybackStateSnapshot>
   setMuted: (muted: boolean) => Promise<PlaybackStateSnapshot>
   playPlayback: () => Promise<PlaybackStateSnapshot>
@@ -31,7 +29,6 @@ export interface NunaDesktopBridge {
   seekPlayback: (seconds: number) => Promise<PlaybackStateSnapshot>
   stopPlayback: () => Promise<PlaybackStateSnapshot>
   getPlaybackState: () => Promise<PlaybackStateSnapshot>
-  toggleFullscreen: () => Promise<boolean>
   onPlaybackState: (listener: (snapshot: PlaybackStateSnapshot) => void) => () => void
   onLocalPlaybackEvent: (listener: (event: LocalPlaybackEvent) => void) => () => void
 }

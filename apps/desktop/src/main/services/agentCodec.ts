@@ -76,7 +76,6 @@ export function normalizePlaybackState(
   return {
     agentConnected: true,
     vlcRunning: Boolean(raw.vlc_running),
-    embedded: Boolean(raw.embedded),
     status,
     timeSec: toNonNegativeInt(raw.time_sec),
     lengthSec: toNonNegativeInt(raw.length_sec),
@@ -113,7 +112,6 @@ export function createIdlePlaybackSnapshot(error: string | null = null): Playbac
   return {
     agentConnected: false,
     vlcRunning: false,
-    embedded: false,
     status: 'stopped',
     timeSec: 0,
     lengthSec: 0,

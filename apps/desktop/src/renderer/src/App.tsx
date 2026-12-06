@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { PlaybackStateSnapshot, SelectedMovieFile } from '../../shared/ipc'
-import { CheckIcon, CopyIcon, SettingsIcon, SyncBrandIcon } from './components/Icons'
+import { SettingsIcon, SyncBrandIcon } from './components/Icons'
 import { MovieSelectorCard } from './components/MovieSelectorCard'
 import { NetworkSettingsModal } from './components/NetworkSettingsModal'
 import { PeerConnectionCard } from './components/PeerConnectionCard'
@@ -18,8 +18,6 @@ const DEFAULT_SIGNALING_URL =
 export default function App() {
   const [selectedMovie, setSelectedMovie] = useState<SelectedMovieFile | null>(null)
   const [playback, setPlayback] = useState<PlaybackStateSnapshot | null>(null)
-  const [cinemaRequested, setCinemaRequested] = useState(false)
-  const wasVlcRunningRef = useRef(false)
   const [network, setNetwork] = useState<SessionNetworkState>(() =>
     webrtcSessionManager.getState()
   )
@@ -27,7 +25,6 @@ export default function App() {
     playbackSyncCoordinator.getState()
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [copiedCode, setCopiedCode] = useState(false)
   const [signalingUrl, setSignalingUrl] = useState(DEFAULT_SIGNALING_URL)
   const [turnUrl, setTurnUrl] = useState('')
   const [turnUsername, setTurnUsername] = useState('')
@@ -40,27 +37,8 @@ export default function App() {
 
     let unsubPlayback: (() => void) | undefined
     if (window.nunaDesktop) {
-      void window.nunaDesktop
-        .getPlaybackState()
-        .then((snap) => {
-          setPlayback(snap)
-          if (snap.vlcRunning) {
-            wasVlcRunningRef.current = true
-            setCinemaRequested(true)
-          }
-        })
-        .catch(() => undefined)
-
-      unsubPlayback = window.nunaDesktop.onPlaybackState((snap) => {
-        setPlayback(snap)
-        if (snap.vlcRunning) {
-          wasVlcRunningRef.current = true
-          setCinemaRequested(true)
-        } else if (wasVlcRunningRef.current) {
-          wasVlcRunningRef.current = false
-          setCinemaRequested(false)
-        }
-      })
+      void window.nunaDesktop.getPlaybackState().then(setPlayback).catch(() => undefined)
+      unsubPlayback = window.nunaDesktop.onPlaybackState(setPlayback)
     }
 
     return () => {
@@ -70,7 +48,6 @@ export default function App() {
     }
   }, [])
 
-  // Escape exits Settings modal cleanly.
   useEffect(() => {
     if (!settingsOpen) {
       return
@@ -101,19 +78,7 @@ export default function App() {
     playbackSyncCoordinator.setLocalMovie(file)
   }
 
-  async function handleCopySessionCode(): Promise<void> {
-    if (!network.sessionCode) {
-      return
-    }
-    await navigator.clipboard.writeText(network.sessionCode)
-    setCopiedCode(true)
-    window.setTimeout(() => setCopiedCode(false), 1500)
-  }
-
   const connectedPeer = network.peers.find((p) => p.dataChannelState === 'open')
-  const isPeerConnected = Boolean(connectedPeer)
-  const isMediaMatched = syncState.mediaCompatibility.status === 'match'
-  const cinemaMode = cinemaRequested || Boolean(playback?.vlcRunning)
 
   function renderPresencePill() {
     if (connectedPeer) {
@@ -141,103 +106,55 @@ export default function App() {
         </span>
       )
     }
-    return <span className="pill">Solo mode</span>
+    return <span className="pill">Not connected</span>
   }
 
   return (
-    <div className={`app-shell ${cinemaMode ? 'cinema-shell' : ''}`}>
-      {!cinemaMode ? (
-        <>
-          <header className="topbar">
-            <div className="brand">
-              <div className="brand-mark">
-                <SyncBrandIcon />
-              </div>
-              <div>
-                <h1 className="brand-title">NUNASync</h1>
-                <p className="brand-subtitle">Watch local movies together in sync</p>
-              </div>
-            </div>
-
-            <div className="topbar-actions">
-              {renderPresencePill()}
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setSettingsOpen(true)}
-                aria-label="Network settings"
-              >
-                <SettingsIcon />
-                Settings
-              </button>
-            </div>
-          </header>
-
-          <div className="setup-grid">
-            <PeerConnectionCard
-              network={network}
-              signalingUrl={signalingUrl}
-              turnConfig={getTurnConfig()}
-            />
-            <MovieSelectorCard
-              selectedFile={selectedMovie}
-              onMovieSelected={handleMovieSelected}
-              compatibility={syncState.mediaCompatibility}
-            />
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-mark">
+            <SyncBrandIcon />
           </div>
-        </>
-      ) : (
-        <header className="session-strip">
-          <div className="session-strip-left">
-            <div className="brand-mark" style={{ width: '28px', height: '28px', borderRadius: '8px' }}>
-              <SyncBrandIcon />
-            </div>
-            <span className="session-movie-title">
-              {selectedMovie?.fileName ??
-                playback?.loadedFilePath?.split(/[/\\]/).pop() ??
-                'Local Movie'}
-            </span>
-            {isMediaMatched && <span className="pill pill-success">Exact match</span>}
-            {syncState.mediaCompatibility.status === 'different_file' && (
-              <span className="pill pill-warn">Different file</span>
-            )}
-            {network.sessionCode && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm input-mono"
-                onClick={() => void handleCopySessionCode()}
-                title="Copy pairing code"
-              >
-                {copiedCode ? <CheckIcon /> : <CopyIcon />}
-                {network.sessionCode}
-              </button>
-            )}
+          <div>
+            <h1 className="brand-title">NUNASync</h1>
+            <p className="brand-subtitle">Watch local movies together in sync</p>
           </div>
+        </div>
 
-          <div className="topbar-actions">
-            {renderPresencePill()}
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <SettingsIcon />
-              Settings
-            </button>
-          </div>
-        </header>
-      )}
+        <div className="topbar-actions">
+          {renderPresencePill()}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Network settings"
+          >
+            <SettingsIcon />
+            Settings
+          </button>
+        </div>
+      </header>
+
+      <div className="setup-grid">
+        <PeerConnectionCard
+          network={network}
+          signalingUrl={signalingUrl}
+          turnConfig={getTurnConfig()}
+        />
+        <MovieSelectorCard
+          selectedFile={selectedMovie}
+          onMovieSelected={handleMovieSelected}
+          compatibility={syncState.mediaCompatibility}
+        />
+      </div>
 
       <PlaybackControlsCard
         hasSelectedMovie={Boolean(selectedMovie)}
-        isPeerConnected={isPeerConnected}
-        isMediaMatched={isMediaMatched}
-        cinemaMode={cinemaMode}
-        overlayHidden={settingsOpen}
+        isPeerConnected={Boolean(connectedPeer)}
         playback={playback}
         syncState={syncState}
         onPlaybackChange={setPlayback}
-        onRequestCinemaMode={setCinemaRequested}
       />
 
       <NetworkSettingsModal

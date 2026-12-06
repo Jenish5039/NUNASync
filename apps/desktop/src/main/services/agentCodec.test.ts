@@ -56,7 +56,6 @@ describe('agentCodec', () => {
     const next = normalizePlaybackState(
       {
         vlc_running: true,
-        embedded: true,
         status: 'playing',
         time_sec: 44,
         length_sec: 180,
@@ -71,7 +70,6 @@ describe('agentCodec', () => {
 
     expect(next.agentConnected).toBe(true)
     expect(next.vlcRunning).toBe(true)
-    expect(next.embedded).toBe(true)
     expect(next.volume).toBe(85)
     expect(next.muted).toBe(false)
     expect(next.status).toBe('playing')

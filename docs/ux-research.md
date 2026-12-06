@@ -1,18 +1,12 @@
 # NUNASync UX Research & Co-Watching Psychology
 
-NUNASync is designed around a focused watch-party workflow without chat, social feeds, or account friction. Every visual and interaction choice maps to established UX psychology principles:
+NUNASync is designed as a lightweight, distraction-free watch-party companion alongside your native **VLC Media Player** window—with no chat clutter, social feeds, or account friction:
 
-1. **Cognitive Load Theory (`Setup Mode` → `Cinema Mode`)**:
-   - Before playback, Step 1 (`Connect`) and Step 2 (`Choose Movie`) guide pairing and file verification cleanly.
-   - Once **Open VLC Player** runs, setup cards collapse into a compact single-line Session Strip so ~80% of the window belongs to the embedded movie stage.
-
-2. **Social Presence & Doherty Threshold (`< 400ms` Sync Feedback)**:
-   - Remote co-watching creates uncertainty if controls feel silent.
-   - A live header presence pill (`Watching together · RTT`) and momentary action feedback in the dock (`"Synced play from peer @ 14:22"`) confirm shared state immediately without intrusive chat overlays.
-
-3. **Fitts's Law & Safe Z-Order**:
-   - Transport controls stay anchored cleanly below the X11 embedded video surface so native video frames never occlude buttons, hover tooltips, or modals.
-   - Opening **Settings** automatically unmaps the native X11 video window (`XUnmapWindow`) and restores it when closed.
-
-4. **Familiar Mental Models & Ergonomics**:
-   - Standard player shortcuts (`Space` Play/Pause, `←/→` ±10s, `M` local Mute, `F` Fullscreen, `Esc` close dialog), hover timeline timestamp preview, and a local-only Volume slider.
+1. **Native Player Freedom + Zero Bloat**:
+   - Letting VLC run natively in its own window preserves full hardware video decoding, Wayland/X11 smoothness, subtitles, audio tracks, and native fullscreen—while keeping NUNASync compact and lightweight.
+2. **Bidirectional Mirroring (`VLC ↔ NUNASync ↔ Peer VLC`)**:
+   - Users naturally pause, play, or scrub inside VLC itself (`Space`, mouse clicks). Polling VLC every `150ms` detects direct VLC interactions immediately and mirrors them onto connected peers' VLC players.
+3. **Social Presence & Doherty Threshold (`< 400ms` Sync Feedback)**:
+   - A live presence pill (`Watching together · RTT`) and momentary sync feedback in the dock (`"Synced VLC pause @ 14:22"`) confirm both players moved together without intrusive chat overlays.
+4. **Familiar Ergonomics**:
+   - Standard shortcuts inside NUNASync (`Space`, `←/→`, `M`), hover timeline timestamp preview, and local VLC volume/mute control.

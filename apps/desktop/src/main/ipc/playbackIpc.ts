@@ -1,5 +1,5 @@
-import { BrowserWindow, ipcMain, screen } from 'electron'
-import { IPC_CHANNELS, type ViewportBounds } from '../../shared/ipc'
+import { BrowserWindow, ipcMain } from 'electron'
+import { IPC_CHANNELS } from '../../shared/ipc'
 import { agentProcessService } from '../services/agentProcessService'
 import { getLastAuthorizedMoviePath } from '../services/mediaFileService'
 import { assertTrustedSender } from './security'
@@ -7,47 +7,6 @@ import { assertTrustedSender } from './security'
 let registered = false
 let unsubscribeStateBridge: (() => void) | null = null
 let unsubscribeLocalEventBridge: (() => void) | null = null
-
-function extractLinuxX11WindowId(win: BrowserWindow | null): number | undefined {
-  if (!win || win.isDestroyed() || process.platform !== 'linux') {
-    return undefined
-  }
-  const handle = win.getNativeWindowHandle()
-  if (handle.length < 4) {
-    return undefined
-  }
-  const xid = handle.readUInt32LE(0)
-  // On Ozone Wayland without X11/XWayland, Electron returns a sentinel handle (e.g. 1).
-  return xid > 1 ? xid : undefined
-}
-
-function normalizeViewportBounds(raw: unknown, win: BrowserWindow | null): ViewportBounds | undefined {
-  if (!raw || typeof raw !== 'object') {
-    return undefined
-  }
-  const candidate = raw as Partial<ViewportBounds>
-  if (
-    typeof candidate.x !== 'number' ||
-    typeof candidate.y !== 'number' ||
-    typeof candidate.width !== 'number' ||
-    typeof candidate.height !== 'number'
-  ) {
-    return undefined
-  }
-
-  const scale =
-    win && !win.isDestroyed()
-      ? screen.getDisplayMatching(win.getBounds()).scaleFactor
-      : 1
-
-  return {
-    x: Math.max(0, Math.round(candidate.x * scale)),
-    y: Math.max(0, Math.round(candidate.y * scale)),
-    width: Math.max(1, Math.round(candidate.width * scale)),
-    height: Math.max(1, Math.round(candidate.height * scale)),
-    visible: candidate.visible !== false
-  }
-}
 
 /**
  * Registers playback IPC handlers and forwards agent state & local-change events to open windows.
@@ -74,26 +33,13 @@ export function registerPlaybackIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle(IPC_CHANNELS.PLAYBACK_LAUNCH_SELECTED, async (event, rawViewport?: unknown) => {
+  ipcMain.handle(IPC_CHANNELS.PLAYBACK_LAUNCH_SELECTED, async (event) => {
     assertTrustedSender(event)
     const authorizedPath = getLastAuthorizedMoviePath()
     if (!authorizedPath) {
-      throw new Error('Select a local movie file before opening the player.')
+      throw new Error('Select a local movie file before launching VLC.')
     }
-
-    const win = BrowserWindow.fromWebContents(event.sender)
-    const embedWindowId = extractLinuxX11WindowId(win)
-    const viewport = normalizeViewportBounds(rawViewport, win)
-    return agentProcessService.launchMovie(authorizedPath, { embedWindowId, viewport })
-  })
-
-  ipcMain.handle(IPC_CHANNELS.PLAYBACK_SET_VIEWPORT, async (event, rawViewport: unknown) => {
-    assertTrustedSender(event)
-    const win = BrowserWindow.fromWebContents(event.sender)
-    const viewport = normalizeViewportBounds(rawViewport, win)
-    if (viewport) {
-      await agentProcessService.setViewport(viewport)
-    }
+    return agentProcessService.launchMovie(authorizedPath)
   })
 
   ipcMain.handle(IPC_CHANNELS.PLAYBACK_SET_VOLUME, async (event, volume: unknown) => {
@@ -135,17 +81,6 @@ export function registerPlaybackIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.PLAYBACK_GET_STATE, async (event) => {
     assertTrustedSender(event)
     return agentProcessService.getSnapshot()
-  })
-
-  ipcMain.handle(IPC_CHANNELS.WINDOW_TOGGLE_FULLSCREEN, async (event) => {
-    assertTrustedSender(event)
-    const win = BrowserWindow.fromWebContents(event.sender)
-    if (!win || win.isDestroyed()) {
-      return false
-    }
-    const next = !win.isFullScreen()
-    win.setFullScreen(next)
-    return next
   })
 }
 

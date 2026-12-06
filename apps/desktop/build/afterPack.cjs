@@ -32,17 +32,19 @@ exports.default = async function afterPack(context) {
   if (fs.existsSync(binPath) && !fs.existsSync(realBinPath)) {
     fs.renameSync(binPath, realBinPath)
     const wrapper = `#!/bin/sh
-HERE="$(cd "$(dirname "$0")" && pwd)"
+case "$0" in
+  */*) HERE="\${0%/*}" ;;
+  *) HERE="." ;;
+esac
+HERE="$(cd "$HERE" && pwd)"
 SANDBOX_FLAG=""
 if [ -r /proc/sys/kernel/unprivileged_userns_clone ]; then
-  if [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)" = "0" ]; then
-    SANDBOX_FLAG="--no-sandbox"
-  fi
+  IFS= read -r _val < /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || _val=""
+  [ "$_val" = "0" ] && SANDBOX_FLAG="--no-sandbox"
 fi
-if [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-  if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = "1" ]; then
-    SANDBOX_FLAG="--no-sandbox"
-  fi
+if [ -z "$SANDBOX_FLAG" ] && [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+  IFS= read -r _val < /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || _val=""
+  [ "$_val" = "1" ] && SANDBOX_FLAG="--no-sandbox"
 fi
 exec "$HERE/${exeName}.bin" $SANDBOX_FLAG "$@"
 `

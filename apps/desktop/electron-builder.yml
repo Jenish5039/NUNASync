@@ -1,9 +1,12 @@
 appId: com.nunasync.desktop
 productName: NUNASync
 asar: true
-compression: maximum
+compression: normal
 icon: build/icon.png
 afterPack: build/afterPack.cjs
+
+toolsets:
+  appimage: "1.0.3"
 
 directories:
   output: dist

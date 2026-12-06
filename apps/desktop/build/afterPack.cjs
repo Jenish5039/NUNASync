@@ -4,9 +4,10 @@ const path = require('node:path')
 /**
  * Optimizes Linux unpacked output before AppImage/tar.gz packaging:
  * 1. Prunes unused Chromium locale .pak files (retains en-US.pak only) to shrink AppImage size.
- * 2. Wraps the Electron binary so ELECTRON_OZONE_PLATFORM_HINT=x11 is set before C++ init
- *    (required for embedded libvlc X11 sub-windows on Wayland) and --no-sandbox is applied
- *    automatically on distros restricting unprivileged user namespaces (e.g. Ubuntu 24.04+).
+ * 2. Wraps the Electron binary so X11/XWayland is forced unconditionally when DISPLAY is present
+ *    (overriding user env like ELECTRON_OZONE_PLATFORM_HINT=auto on Hyprland/Wayland so
+ *    embedded libvlc X11 sub-windows get a real Window XID), and adds --no-sandbox automatically
+ *    on distros restricting unprivileged user namespaces (e.g. Ubuntu 24.04+).
  */
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'linux') {
@@ -34,7 +35,11 @@ exports.default = async function afterPack(context) {
     fs.renameSync(binPath, realBinPath)
     const wrapper = `#!/bin/sh
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export ELECTRON_OZONE_PLATFORM_HINT="\${ELECTRON_OZONE_PLATFORM_HINT:-x11}"
+OZONE_FLAG=""
+if [ -n "$DISPLAY" ]; then
+  export ELECTRON_OZONE_PLATFORM_HINT=x11
+  OZONE_FLAG="--ozone-platform=x11"
+fi
 SANDBOX_FLAG=""
 if [ -r /proc/sys/kernel/unprivileged_userns_clone ]; then
   if [ "$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)" = "0" ]; then
@@ -46,9 +51,9 @@ if [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
     SANDBOX_FLAG="--no-sandbox"
   fi
 fi
-exec "$HERE/${exeName}.bin" $SANDBOX_FLAG "$@"
+exec "$HERE/${exeName}.bin" $OZONE_FLAG $SANDBOX_FLAG "$@"
 `
     fs.writeFileSync(binPath, wrapper, { mode: 0o755 })
-    console.log(`[afterPack] Wrapped ${exeName} with cross-distro X11/sandbox launcher`)
+    console.log(`[afterPack] Wrapped ${exeName} with forced X11 + sandbox detection launcher`)
   }
 }

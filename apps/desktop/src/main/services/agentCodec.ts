@@ -76,11 +76,16 @@ export function normalizePlaybackState(
   return {
     agentConnected: true,
     vlcRunning: Boolean(raw.vlc_running),
+    embedded: Boolean(raw.embedded),
     status,
     timeSec: toNonNegativeInt(raw.time_sec),
     lengthSec: toNonNegativeInt(raw.length_sec),
     position: clamp01(typeof raw.position === 'number' ? raw.position : 0),
     rate: typeof raw.rate === 'number' && raw.rate > 0 ? raw.rate : 1,
+    volume: typeof raw.volume === 'number' && Number.isFinite(raw.volume)
+      ? Math.min(100, Math.max(0, Math.round(raw.volume)))
+      : 100,
+    muted: Boolean(raw.muted),
     loadedFilePath:
       typeof raw.loaded_file_path === 'string' ? raw.loaded_file_path : null,
     lastLocalEvent: previous.lastLocalEvent,
@@ -108,11 +113,14 @@ export function createIdlePlaybackSnapshot(error: string | null = null): Playbac
   return {
     agentConnected: false,
     vlcRunning: false,
+    embedded: false,
     status: 'stopped',
     timeSec: 0,
     lengthSec: 0,
     position: 0,
     rate: 1,
+    volume: 100,
+    muted: false,
     loadedFilePath: null,
     lastLocalEvent: null,
     error

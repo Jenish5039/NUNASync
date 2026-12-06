@@ -56,11 +56,14 @@ describe('agentCodec', () => {
     const next = normalizePlaybackState(
       {
         vlc_running: true,
+        embedded: true,
         status: 'playing',
         time_sec: 44,
         length_sec: 180,
         position: 0.244,
         rate: 1.0,
+        volume: 85,
+        muted: false,
         loaded_file_path: '/movies/demo.mkv'
       },
       previous
@@ -68,6 +71,9 @@ describe('agentCodec', () => {
 
     expect(next.agentConnected).toBe(true)
     expect(next.vlcRunning).toBe(true)
+    expect(next.embedded).toBe(true)
+    expect(next.volume).toBe(85)
+    expect(next.muted).toBe(false)
     expect(next.status).toBe('playing')
     expect(next.timeSec).toBe(44)
     expect(next.lengthSec).toBe(180)

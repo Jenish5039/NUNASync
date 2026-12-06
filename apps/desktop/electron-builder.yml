@@ -1,7 +1,9 @@
 appId: com.nunasync.desktop
 productName: NUNASync
 asar: true
+compression: maximum
 icon: build/icon.png
+afterPack: build/afterPack.cjs
 
 directories:
   output: dist
@@ -10,6 +12,7 @@ files:
   - out/**/*
   - package.json
   - "!src/**"
+  - "!node_modules/**"
   - "!tsconfig*.json"
 
 extraResources:

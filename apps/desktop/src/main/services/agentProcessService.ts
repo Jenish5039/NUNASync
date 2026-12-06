@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createInterface, type Interface } from 'node:readline'
 import { app } from 'electron'
-import type { LocalPlaybackEvent, PlaybackStateSnapshot } from '../../shared/ipc'
+import type { LocalPlaybackEvent, PlaybackStateSnapshot, ViewportBounds } from '../../shared/ipc'
 import {
   createIdlePlaybackSnapshot,
   encodeAgentCommand,
@@ -54,9 +54,38 @@ class AgentProcessService {
     }
   }
 
-  async launchMovie(filePath: string): Promise<PlaybackStateSnapshot> {
+  async launchMovie(
+    filePath: string,
+    options?: { embedWindowId?: number; viewport?: ViewportBounds }
+  ): Promise<PlaybackStateSnapshot> {
     await this.ensureStarted()
-    const data = await this.sendCommand('load_movie', { file_path: filePath }, 12_000)
+    const payload: Record<string, unknown> = { file_path: filePath }
+    if (options?.embedWindowId && options.embedWindowId > 1) {
+      payload.embed_window_id = options.embedWindowId
+    }
+    if (options?.viewport) {
+      payload.viewport = options.viewport
+    }
+    const data = await this.sendCommand('load_movie', payload, 12_000)
+    return this.applyRawState(data)
+  }
+
+  async setViewport(viewport: ViewportBounds): Promise<void> {
+    if (!this.child || !this.snapshot.vlcRunning || !this.snapshot.embedded) {
+      return
+    }
+    await this.sendCommand('set_viewport', { ...viewport }, 2_000).catch(() => undefined)
+  }
+
+  async setVolume(volume: number): Promise<PlaybackStateSnapshot> {
+    await this.ensureStarted()
+    const data = await this.sendCommand('set_volume', { volume })
+    return this.applyRawState(data)
+  }
+
+  async setMuted(muted: boolean): Promise<PlaybackStateSnapshot> {
+    await this.ensureStarted()
+    const data = await this.sendCommand('set_mute', { muted })
     return this.applyRawState(data)
   }
 

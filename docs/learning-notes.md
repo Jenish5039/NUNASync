@@ -144,3 +144,17 @@ This file tracks the concepts, architecture decisions, and mental models learned
 - **Why do we designate one deterministic reference peer for drift correction instead of having both peers seek toward each other?**
 - **Why did we hash three `64 KB` file slices instead of running a full SHA-256 over the entire movie?**
 - **Trace the full path of a Play click from Peer A's keyboard/VLC window all the way to Peer B's VLC player.**
+
+
+---
+
+## v0.2.0 Upgrade — Embedded `libvlc` Player, Cinema UX & Cross-Distro Optimization
+
+### 1. Zero-Bloat Embedded VLC (`libvlc.so.5` + `libX11.so.6` via Ruby `Fiddle`)
+- Instead of bundling FFmpeg/VLC inside the AppImage (~100+ MB), Ruby stdlib `Fiddle` loads the system's `libvlc.so.5` and `libX11.so.6` dynamically across Fedora (`/usr/lib64/`), Debian/Ubuntu (`/usr/lib/x86_64-linux-gnu/`), and Arch (`/usr/lib/`).
+- Forcing `--vout=xcb_x11 --avcodec-hw=none` avoids proprietary GLX/NVIDIA crashes inside XWayland sub-windows while still decoding MKV/HEVC/AC3 cleanly.
+- If `libvlc` or X11 display is absent, NUNASync falls back gracefully to the external VLC HTTP launcher.
+
+### 2. Cinema UX & AppImage Optimization
+- **Setup Mode → Cinema Mode**: Collapses pairing/file cards into a 1-line Session Strip once playback opens.
+- **Cross-Distro `afterPack`**: Prunes 54 unused Chromium `locales/*.pak` (`42 MB → 496 KB`), excludes already-bundled `node_modules` from `app.asar`, and wraps the launcher to set `ELECTRON_OZONE_PLATFORM_HINT=x11` and auto-detect Ubuntu AppArmor userns restrictions (`--no-sandbox` fallback).

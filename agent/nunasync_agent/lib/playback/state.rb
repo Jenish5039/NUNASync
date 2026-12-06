@@ -2,23 +2,54 @@
 
 module NunaSync
   module Playback
-    # Normalized snapshot of VLC playback state.
+    # Normalized snapshot of VLC playback state (embedded libvlc or external HTTP VLC).
     class State
       VALID_STATES = %w[playing paused stopped].freeze
 
-      attr_reader :status, :time_sec, :length_sec, :position, :rate, :vlc_running, :observed_at
+      attr_reader :status, :time_sec, :length_sec, :position, :rate, :vlc_running,
+                  :embedded, :volume, :muted, :observed_at
 
-      def initialize(status:, time_sec:, length_sec:, position:, rate:, vlc_running:, observed_at:)
+      def initialize(
+        status:,
+        time_sec:,
+        length_sec:,
+        position:,
+        rate:,
+        vlc_running:,
+        observed_at:,
+        embedded: false,
+        volume: 100,
+        muted: false
+      )
         @status = VALID_STATES.include?(status) ? status : 'stopped'
         @time_sec = [time_sec.to_i, 0].max
         @length_sec = [length_sec.to_i, 0].max
         @position = [[position.to_f, 0.0].max, 1.0].min
         @rate = rate.to_f.positive? ? rate.to_f : 1.0
         @vlc_running = !!vlc_running
+        @embedded = !!embedded
+        @volume = [[volume.to_i, 0].max, 100].min
+        @muted = !!muted
         @observed_at = observed_at
       end
 
-      def self.from_vlc_status(raw, vlc_running: true, observed_at: Process.clock_gettime(Process::CLOCK_MONOTONIC))
+      def self.from_vlc_status(
+        raw,
+        vlc_running: true,
+        embedded: false,
+        observed_at: Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      )
+        raw_vol = raw['volume']
+        normalized_vol =
+          if embedded
+            raw_vol.nil? ? 100 : raw_vol.to_i
+          elsif raw_vol.nil?
+            100
+          else
+            # VLC HTTP reports 0..256 for 0..100% (up to 512 for 200%).
+            ((raw_vol.to_f / 256.0) * 100.0).round.clamp(0, 100)
+          end
+
         new(
           status: raw['state'].to_s,
           time_sec: raw['time'],
@@ -26,6 +57,9 @@ module NunaSync
           position: raw['position'],
           rate: raw['rate'] || 1.0,
           vlc_running: vlc_running,
+          embedded: embedded,
+          volume: normalized_vol,
+          muted: raw.key?('muted') ? !!raw['muted'] : (normalized_vol.zero?),
           observed_at: observed_at
         )
       end
@@ -38,6 +72,9 @@ module NunaSync
           position: 0.0,
           rate: 1.0,
           vlc_running: false,
+          embedded: false,
+          volume: 100,
+          muted: false,
           observed_at: Process.clock_gettime(Process::CLOCK_MONOTONIC)
         )
       end
@@ -47,17 +84,23 @@ module NunaSync
           status == other.status &&
           time_sec == other.time_sec &&
           length_sec == other.length_sec &&
-          vlc_running == other.vlc_running
+          vlc_running == other.vlc_running &&
+          embedded == other.embedded &&
+          volume == other.volume &&
+          muted == other.muted
       end
 
       def to_h
         {
           vlc_running: @vlc_running,
+          embedded: @embedded,
           status: @status,
           time_sec: @time_sec,
           length_sec: @length_sec,
           position: @position.round(6),
-          rate: @rate
+          rate: @rate,
+          volume: @volume,
+          muted: @muted
         }
       end
     end
